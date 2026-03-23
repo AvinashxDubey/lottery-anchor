@@ -10,6 +10,9 @@ pub fn pick_winner(ctx: Context<PickWinner>) -> Result<()> {
         lottery.owner == ctx.accounts.owner.key(),
         LotteryError::Unauthorized
     );
+    // Prevent picking a new winner while a previous winner still has a pending payout
+    require!(lottery.pending_payout == 0, LotteryError::PendingPayoutExists);
+
     require!(lottery.players.len() > 0, LotteryError::NotEnoughPlayers);
 
     // Pseudo-random index using clock
@@ -17,7 +20,7 @@ pub fn pick_winner(ctx: Context<PickWinner>) -> Result<()> {
     let idx = (clock.unix_timestamp as usize) % lottery.players.len();
     let winner = lottery.players[idx];
 
-    // Transfer only the excess lamports to owner (keep lottery account rent-exempt)
+    // Compute payout (keep lottery account rent-exempt) and record winner
     let lottery_balance = lottery.to_account_info().lamports();
     let rent = Rent::get()?;
     let min_balance = rent.minimum_balance(LotteryState::LEN);
@@ -27,12 +30,9 @@ pub fn pick_winner(ctx: Context<PickWinner>) -> Result<()> {
         0
     };
 
-    if payout > 0 {
-        **lottery.to_account_info().try_borrow_mut_lamports()? -= payout;
-        **ctx.accounts.owner.to_account_info().try_borrow_mut_lamports()? += payout;
-    }
-
+    // Don't transfer here. Record winner and pending payout for claiming later.
     lottery.prev_winner = winner;
+    lottery.pending_payout = payout;
     lottery.players = Vec::new();
 
     Ok(())
@@ -49,5 +49,4 @@ pub struct PickWinner<'info> {
 
     #[account(mut)]
     pub owner: Signer<'info>,
-    pub system_program: Program<'info, System>,
 }

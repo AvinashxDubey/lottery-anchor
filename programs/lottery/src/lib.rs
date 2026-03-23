@@ -7,6 +7,7 @@ pub mod state;
 
 use instructions::enter::*;
 use instructions::pick_winner::*;
+use instructions::claim_prize::*;
 use constants::LOTTERY_SEED;
 use state::LotteryState;
 
@@ -21,6 +22,7 @@ pub mod lottery {
         lottery.owner = ctx.accounts.owner.key();
         lottery.players = Vec::new();
         lottery.prev_winner = Pubkey::default();
+        lottery.pending_payout = 0;
         lottery.bump = ctx.bumps.lottery;
         Ok(())
     }
@@ -31,6 +33,10 @@ pub mod lottery {
 
     pub fn pick_winner(ctx: Context<PickWinner>) -> Result<()> {
         instructions::pick_winner::pick_winner(ctx)
+    }
+
+    pub fn claim_prize(ctx: Context<ClaimPrize>) -> Result<()> {
+        instructions::claim_prize::claim_prize(ctx)
     }
 }
 
